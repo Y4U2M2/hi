@@ -151,33 +151,68 @@ npm run preview   # serves the built bundle locally
 ---
 
 ## Screenshots
-<img width="1456" height="822" alt="image" src="https://github.com/user-attachments/assets/04eaa1cd-62d9-4a2a-bb31-5458b9a9d2b9" />
 
-<img width="1456" height="827" alt="image" src="https://github.com/user-attachments/assets/bc8c1fa4-999b-4147-9f20-862df838e17d" />
+### Overview
 
-<img width="1456" height="824" alt="image" src="https://github.com/user-attachments/assets/ba942fd9-86cb-461e-983a-1c2cc7978714" />
+**Landing Page**
 
-<img width="1456" height="823" alt="image" src="https://github.com/user-attachments/assets/d051c352-14ac-428e-aa19-a2d520652c6f" />
+<img width="100%" alt="Landing Page" src="https://github.com/user-attachments/assets/04eaa1cd-62d9-4a2a-bb31-5458b9a9d2b9" />
 
-<img width="1456" height="821" alt="image" src="https://github.com/user-attachments/assets/1f6c4675-6c34-460a-80f1-080c9f8805ea" />
-<img width="1456" height="815" alt="image" src="https://github.com/user-attachments/assets/3e745f56-0157-4928-bdee-3473eef08c26" />
+**Overview Dashboard**
 
-<img width="1456" height="824" alt="image" src="https://github.com/user-attachments/assets/4ae964c5-273b-472c-b850-0cc95493cd68" />
+<img width="100%" alt="Overview Dashboard" src="https://github.com/user-attachments/assets/1f6c4675-6c34-460a-80f1-080c9f8805ea" />
 
-<img width="1456" height="824" alt="image" src="https://github.com/user-attachments/assets/13c92763-6fcc-43a6-a64d-ae1623f86593" />
+### Energy Flow
 
-<img width="1456" height="824" alt="image" src="https://github.com/user-attachments/assets/948b2ac0-fe7a-4148-b83e-2f88484d6e54" />
+**Schematic View**
 
-<img width="1456" height="820" alt="image" src="https://github.com/user-attachments/assets/7ea224b9-76da-4a3c-bf56-9c63db07594c" />
+<img width="100%" alt="Schematic View" src="https://github.com/user-attachments/assets/3e745f56-0157-4928-bdee-3473eef08c26" />
 
-<img width="1456" height="824" alt="image" src="https://github.com/user-attachments/assets/fc064929-bd1d-474c-b9a7-b5a11f0a3391" />
+**Orbital Network View**
 
-<img width="1456" height="819" alt="image" src="https://github.com/user-attachments/assets/a14b05ca-8973-4621-a76d-0d25ae192da2" />
+<img width="100%" alt="Orbital Network View" src="https://github.com/user-attachments/assets/4ae964c5-273b-472c-b850-0cc95493cd68" />
 
-<img width="1456" height="828" alt="image" src="https://github.com/user-attachments/assets/48a6955d-60f1-4cce-ab39-eda29ff4f328" />
+### Agents and Optimization
 
-<img width="1456" height="825" alt="image" src="https://github.com/user-attachments/assets/78ff81c5-528f-4bf8-a531-db6dd40bd902" />
+**AI Agents**
 
+<img width="100%" alt="AI Agents" src="https://github.com/user-attachments/assets/13c92763-6fcc-43a6-a64d-ae1623f86593" />
+
+**Baseline vs MARL vs MPC**
+
+<img width="100%" alt="Baseline vs MARL vs MPC" src="https://github.com/user-attachments/assets/948b2ac0-fe7a-4148-b83e-2f88484d6e54" />
+
+**Carbon Intelligence**
+
+<img width="100%" alt="Carbon Intelligence" src="https://github.com/user-attachments/assets/7ea224b9-76da-4a3c-bf56-9c63db07594c" />
+
+### Prediction
+
+**Energy Forecasting**
+
+<img width="100%" alt="Energy Forecasting" src="https://github.com/user-attachments/assets/fc064929-bd1d-474c-b9a7-b5a11f0a3391" />
+
+**Weather Impact**
+
+<img width="100%" alt="Weather Impact" src="https://github.com/user-attachments/assets/a14b05ca-8973-4621-a76d-0d25ae192da2" />
+
+### Settings
+
+**Simulation Configuration**
+
+<img width="100%" alt="Simulation Configuration" src="https://github.com/user-attachments/assets/bc8c1fa4-999b-4147-9f20-862df838e17d" />
+
+**Battery, Tariff and Variability Parameters**
+
+<img width="100%" alt="Battery, Tariff and Variability Parameters" src="https://github.com/user-attachments/assets/48a6955d-60f1-4cce-ab39-eda29ff4f328" />
+
+**CO2 Factor and Reward Function Weights**
+
+<img width="100%" alt="CO2 Factor and Reward Function Weights" src="https://github.com/user-attachments/assets/ba942fd9-86cb-461e-983a-1c2cc7978714" />
+
+**Building Configuration**
+
+<img width="100%" alt="Building Configuration" src="https://github.com/user-attachments/assets/d051c352-14ac-428e-aa19-a2d520652c6f" />
 
 ---
 
