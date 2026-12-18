@@ -1,6 +1,7 @@
 <div align="center">
 
 <img src="docs/screenshots/landing.png" alt="EnergyHive Research Studio" width="100%"/>
+<!-- Hero image: save a wide capture of the landing page as docs/screenshots/landing.png -->
 
 # ⚡ EnergyHive Research Studio
 
@@ -155,14 +156,40 @@ npm run preview   # serves the built bundle locally
 
 ## 📸 Screenshots
 
+> Screenshots live in [`docs/screenshots/`](docs/screenshots). Drop your captures there
+> using the file names below and they will render automatically.
+> Tip: use a wide window (1400px+) and run the simulation first so charts have data.
+
+### Core
+
 | | |
 |:---:|:---:|
 | **Overview Dashboard** | **Live Energy Simulation** |
 | ![Overview Dashboard](docs/screenshots/overview.png) | ![Live Simulation](docs/screenshots/live-simulation.png) |
-| **Energy Flow Map** | **Baseline vs MARL vs MPC** |
-| ![Energy Flow Map](docs/screenshots/energy-flow.png) | ![Comparison](docs/screenshots/comparison.png) |
-| **Agent Leaderboard** | **Weather Impact** |
-| ![Agent Leaderboard](docs/screenshots/leaderboard.png) | ![Weather Impact](docs/screenshots/weather.png) |
+| **AI Agents** | **Energy Flow Map** |
+| ![AI Agents](docs/screenshots/agents.png) | ![Energy Flow Map](docs/screenshots/energy-flow.png) |
+
+### Intelligence
+
+| | |
+|:---:|:---:|
+| **Energy Forecasting** | **Weather Impact** |
+| ![Energy Forecasting](docs/screenshots/forecasting.png) | ![Weather Impact](docs/screenshots/weather.png) |
+| **Anomaly Detection** | **Carbon Intelligence** |
+| ![Anomaly Detection](docs/screenshots/anomaly.png) | ![Carbon Intelligence](docs/screenshots/carbon.png) |
+| **What-If Scenario Lab** | |
+| ![What-If Scenario Lab](docs/screenshots/whatif.png) | |
+
+### Insights & Market
+
+| | |
+|:---:|:---:|
+| **Analytics** | **MPC Optimizer** |
+| ![Analytics](docs/screenshots/analytics.png) | ![MPC Optimizer](docs/screenshots/training.png) |
+| **Baseline vs MARL vs MPC** | **Energy Marketplace** |
+| ![Comparison](docs/screenshots/comparison.png) | ![Energy Marketplace](docs/screenshots/marketplace.png) |
+| **Agent Leaderboard** | **Settings** |
+| ![Agent Leaderboard](docs/screenshots/leaderboard.png) | ![Settings](docs/screenshots/settings.png) |
 
 ---
 
