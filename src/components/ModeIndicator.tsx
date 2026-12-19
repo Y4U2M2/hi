@@ -3,16 +3,19 @@ export type SimMode = 'baseline' | 'marl' | 'mpc';
 export const MODE_DETAILS: Record<SimMode, { label: string; description: string; text: string; dot: string }> = {
   baseline: {
     label: 'Baseline',
+    description: 'rule-based scheduling',
     text: 'text-orange-300',
     dot: 'bg-orange-400',
   },
   marl: {
     label: 'MARL',
+    description: 'learned multi-agent policies',
     text: 'text-violet-200',
     dot: 'bg-violet-300',
   },
   mpc: {
     label: 'MPC',
+    description: 'model-predictive optimizer',
     text: 'text-violet-300',
     dot: 'bg-violet-400',
   },

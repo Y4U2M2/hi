@@ -36,8 +36,13 @@ export type DemandPresetName =
   | 'summer_cooling'
   | 'winter_heating';
 
+/** Which curve drives a building's demand: real UCI profile (default), built-in math curve, or custom schedule. */
+export type DemandSource = 'real' | 'builtin' | 'custom';
+
 export interface BuildingDemandProfile {
-  /** Custom 24-hour schedule in kW. When set, overrides the type-based demand curve. */
+  /** Curve selection. Default 'real' (UCI profile for the building type). */
+  demandSource?: DemandSource;
+  /** Custom 24-hour schedule in kW. Used when demandSource is 'custom'. */
   customSchedule?: DemandSchedule;
   /** Separate weekend schedule. Used when isWeekendSim is enabled and day is a weekend. */
   weekendSchedule?: DemandSchedule;

@@ -23,8 +23,12 @@ export function buildDataSources(
 ): DataSourcesInfo {
   const demand: Record<string, string> = {};
   for (const b of config.buildings) {
-    const hasCustom = !!b.demand?.customSchedule;
-    demand[b.id] = hasCustom ? 'custom-schedule' : DATA_PROVENANCE.demand.key;
+    const source = b.demand?.demandSource ?? (b.demand?.customSchedule ? 'custom' : 'real');
+    demand[b.id] = source === 'custom'
+      ? 'custom-schedule'
+      : source === 'builtin'
+        ? DATA_PROVENANCE.builtin.key
+        : DATA_PROVENANCE.demand.key;
   }
   return {
     demand,

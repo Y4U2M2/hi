@@ -2,9 +2,9 @@ import { useState, useRef, useCallback, useMemo } from 'react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine,
 } from 'recharts';
-import { Clock, Calendar, RotateCcw, Sparkles } from 'lucide-react';
-import type { BuildingConfig, DemandSchedule, DemandPresetName } from '@/types';
-import { DEMAND_PRESETS, generateDefaultSchedule } from '@/simulation/config';
+import { Clock, Calendar, RotateCcw, Sparkles, Database, Sigma, PenLine } from 'lucide-react';
+import type { BuildingConfig, DemandSchedule, DemandPresetName, DemandSource } from '@/types';
+import { DEMAND_PRESETS, generateDefaultSchedule, realDemandCurve, typePeak } from '@/simulation/config';
 import { showToast } from '@/components/Toast';
 
 interface Props {
@@ -25,16 +25,48 @@ export function DemandCurveEditor({ building, onChange }: Props) {
   const [dayMode, setDayMode] = useState<DayMode>('weekday');
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  // Initialize schedule from type-based default if not set
+  const source: DemandSource = demand.demandSource ?? (demand.customSchedule ? 'custom' : 'real');
+  const isCustom = source === 'custom';
+
+  const setSource = (next: DemandSource) => {
+    const patch: Partial<typeof demand> = { demandSource: next };
+    if (next === 'custom' && !(demand.customSchedule && demand.customSchedule.length === 24)) {
+      patch.customSchedule = generateDefaultSchedule(building.type);
+    }
+    onChange({ demand: { ...demand, ...patch } });
+    showToast(
+      next === 'real'
+        ? 'Using the real UCI load profile for this building type'
+        : next === 'builtin'
+          ? 'Using the built-in mathematical curve'
+          : 'Editing a fully custom schedule',
+      'info'
+    );
+  };
+
+  const scaledRealCurve = useMemo<(day: DayMode) => DemandSchedule | null>(() => {
+    return (day) => {
+      const real = realDemandCurve(building.type, day);
+      if (!real) return null;
+      const peak = typePeak(building.type);
+      const scale = real.peakKw > 0 ? peak / real.peakKw : 1;
+      return real.curve.map((v) => parseFloat((v * scale).toFixed(2)));
+    };
+  }, [building.type]);
+
+  // The curve this building actually runs on, per day type
   const weekdaySchedule = useMemo<DemandSchedule>(() => {
-    if (demand.customSchedule && demand.customSchedule.length === 24) return demand.customSchedule;
+    if (source === 'custom' && demand.customSchedule && demand.customSchedule.length === 24) return demand.customSchedule;
+    if (source === 'real') return scaledRealCurve('weekday') ?? generateDefaultSchedule(building.type);
     return generateDefaultSchedule(building.type);
-  }, [demand.customSchedule, building.type]);
+  }, [source, demand.customSchedule, building.type, scaledRealCurve]);
 
   const weekendSchedule = useMemo<DemandSchedule>(() => {
-    if (demand.weekendSchedule && demand.weekendSchedule.length === 24) return demand.weekendSchedule;
+    if (source === 'custom' && demand.weekendSchedule && demand.weekendSchedule.length === 24) return demand.weekendSchedule;
+    if (source === 'custom') return DEMAND_PRESETS.weekend_reduced.generate(weekdaySchedule);
+    if (source === 'real') return scaledRealCurve('weekend') ?? DEMAND_PRESETS.weekend_reduced.generate(weekdaySchedule);
     return DEMAND_PRESETS.weekend_reduced.generate(weekdaySchedule);
-  }, [demand.weekendSchedule, weekdaySchedule]);
+  }, [source, demand.weekendSchedule, weekdaySchedule, scaledRealCurve]);
 
   const activeSchedule = dayMode === 'weekday' ? weekdaySchedule : weekendSchedule;
 
@@ -154,37 +186,91 @@ export function DemandCurveEditor({ building, onChange }: Props) {
         </div>
       </div>
 
-      {/* Presets */}
-      <div className="flex flex-wrap gap-2">
-        <span className="text-xs text-white/45 self-center mr-1 flex items-center gap-1">
-          <Sparkles className="w-3 h-3" /> Presets:
-        </span>
-        {Object.entries(DEMAND_PRESETS).map(([key, preset]) => (
+      {/* Demand source switch */}
+      <div>
+        <div className="text-xs text-white/55 mb-1.5">Demand Data Source</div>
+        <div className="flex flex-wrap gap-1.5">
           <button
-            key={key}
-            onClick={() => applyPreset(key as DemandPresetName)}
-            className="px-2.5 py-1 text-xs rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/55 hover:text-violet-200 hover:border-violet-500/30 transition-all"
-            title={preset.description}
+            onClick={() => setSource('real')}
+            className={`px-2.5 py-1 text-xs rounded-lg border transition-all flex items-center gap-1.5 ${
+              source === 'real'
+                ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/30'
+                : 'bg-white/[0.04] border-white/[0.08] text-white/55 hover:text-white/80'
+            }`}
+            title="Real 24-hour load profile averaged from the UCI ElectricityLoadDiagrams20112014 dataset"
           >
-            {preset.label}
+            <Database className="w-3 h-3" />
+            Real UCI profile
           </button>
-        ))}
-        <button
-          onClick={resetSchedule}
-          className="px-2.5 py-1 text-xs rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 transition-all flex items-center gap-1"
-        >
-          <RotateCcw className="w-3 h-3" />
-          Reset
-        </button>
+          <button
+            onClick={() => setSource('builtin')}
+            className={`px-2.5 py-1 text-xs rounded-lg border transition-all flex items-center gap-1.5 ${
+              source === 'builtin'
+                ? 'bg-sky-500/15 text-sky-200 border-sky-500/30'
+                : 'bg-white/[0.04] border-white/[0.08] text-white/55 hover:text-white/80'
+            }`}
+            title="Built-in mathematical demand curve for this building type"
+          >
+            <Sigma className="w-3 h-3" />
+            Built-in curve
+          </button>
+          <button
+            onClick={() => setSource('custom')}
+            className={`px-2.5 py-1 text-xs rounded-lg border transition-all flex items-center gap-1.5 ${
+              isCustom
+                ? 'bg-violet-500/15 text-violet-200 border-violet-500/30'
+                : 'bg-white/[0.04] border-white/[0.08] text-white/55 hover:text-white/80'
+            }`}
+            title="Fully custom 24-hour schedule, editable below"
+          >
+            <PenLine className="w-3 h-3" />
+            Custom
+          </button>
+        </div>
+        {!isCustom && (
+          <p className="text-[10px] text-white/45 mt-1">
+            {source === 'real'
+              ? 'Curve from real 2011–2014 meter readings, scaled to this type\u2019s peak. Switch to Custom to edit it.'
+              : 'Built-in mathematical model. Switch to Custom to edit it.'}
+          </p>
+        )}
       </div>
+
+      {/* Presets (custom mode only) */}
+      {isCustom && (
+        <div className="flex flex-wrap gap-2">
+          <span className="text-xs text-white/45 self-center mr-1 flex items-center gap-1">
+            <Sparkles className="w-3 h-3" /> Presets:
+          </span>
+          {Object.entries(DEMAND_PRESETS).map(([key, preset]) => (
+            <button
+              key={key}
+              onClick={() => applyPreset(key as DemandPresetName)}
+              className="px-2.5 py-1 text-xs rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/55 hover:text-violet-200 hover:border-violet-500/30 transition-all"
+              title={preset.description}
+            >
+              {preset.label}
+            </button>
+          ))}
+          <button
+            onClick={resetSchedule}
+            className="px-2.5 py-1 text-xs rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 transition-all flex items-center gap-1"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Reset
+          </button>
+        </div>
+      )}
 
       {/* Interactive SVG drag editor */}
       <div className="relative">
         <div
-          className="relative rounded-lg overflow-hidden border border-white/[0.08] bg-black/40 cursor-crosshair touch-none select-none"
+          className={`relative rounded-lg overflow-hidden border border-white/[0.08] bg-black/40 select-none ${
+            isCustom ? 'cursor-crosshair touch-none' : 'opacity-75'
+          }`}
           style={{ height: '160px' }}
-          onPointerDown={handleSvgInteraction}
-          onPointerMove={(e) => { if (e.buttons === 1) handleSvgInteraction(e); }}
+          onPointerDown={isCustom ? handleSvgInteraction : undefined}
+          onPointerMove={isCustom ? (e) => { if (e.buttons === 1) handleSvgInteraction(e); } : undefined}
         >
           <svg ref={svgRef} className="w-full h-full" preserveAspectRatio="none">
             {/* Grid lines */}
@@ -238,7 +324,7 @@ export function DemandCurveEditor({ building, onChange }: Props) {
           </div>
           {/* Drag hint */}
           <div className="absolute top-2 right-3 text-[10px] text-white/30 pointer-events-none">
-            Drag to adjust
+            {isCustom ? 'Drag to adjust' : 'Read-only — switch to Custom to edit'}
           </div>
         </div>
       </div>

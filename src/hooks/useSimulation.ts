@@ -4,7 +4,7 @@ import { loadMPCSolver } from '@/agents/mpc';
 import { DEFAULT_CONFIG } from '@/simulation/config';
 import { cloudCoverAt, getWeatherFromCloudCover } from '@/simulation/weather';
 import { fetchRealWeather, loadWeatherLocation, saveWeatherLocation, lookupRealHour, DEFAULT_LOCATION, type WeatherLocation, type RealWeatherData } from '@/simulation/realWeather';
-import { saveRun, saveComparison, summarizeHistory, listRuns, getActiveMarlModel, publishMarlModel, setActiveMarlModel, listMarlModels, type SavedRun, type MarlModelRow } from '@/lib/persistence';
+import { saveRun, saveComparison, summarizeHistory, listRuns, getActiveMarlModel, publishMarlModel, setActiveMarlModel, listMarlModels, buildDataSources, type SavedRun, type MarlModelRow } from '@/lib/persistence';
 import { parseMarlModel, buildObservationVector, mapModelAction, type LoadedMarlModel } from '@/agents/marlModel';
 import type { SimulationConfig, SimulationStep, WeatherState } from '@/types';
 

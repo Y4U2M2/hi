@@ -321,11 +321,14 @@ export function isWeekendDay(dayCount: number): boolean {
 }
 
 /**
- * Compute demand for a building at a given hour, using:
- * 1. Custom demand schedule (if set) — weekday or weekend depending on day type
- * 2. Real UCI profile for the building type (default)
- * 3. Falls back to type-based demandProfile when no real profile exists
- * Applies intensity multiplier and variability noise on top.
+ * Compute demand for a building at a given hour. The per-building demandSource
+ * selects the curve:
+ * 1. 'real' (default) — real UCI profile for the building type, scaled to the
+ *    type's configured peak
+ * 2. 'builtin' — the built-in mathematical type curve
+ * 3. 'custom' — the edited 24-hour schedule (weekday/weekend depending on day)
+ * Falls back down the chain when a curve is unavailable. Applies intensity
+ * multiplier and variability noise on top.
  */
 export function buildingDemand(
   config: BuildingConfig,
@@ -335,26 +338,26 @@ export function buildingDemand(
   isWeekend: boolean
 ): number {
   const demandCfg = config.demand;
-  const schedule = isWeekend && demandCfg?.hasWeekendProfile && demandCfg.weekendSchedule
-    ? demandCfg.weekendSchedule
-    : demandCfg?.customSchedule;
+  const source = demandCfg?.demandSource ?? (demandCfg?.customSchedule ? 'custom' : 'real');
 
-  if (schedule && schedule.length === 24) {
-    // Interpolate between hourly points for sub-hourly timesteps
-    const h0 = Math.floor(hour) % 24;
-    const h1 = (h0 + 1) % 24;
-    const frac = hour - Math.floor(hour);
-    const base = schedule[h0] * (1 - frac) + schedule[h1] * frac;
-    const noise = Math.sin(seed * 11.3 + hour * 2.1) * variability;
-    const withNoise = base * (1 + noise);
-    const withIntensity = withNoise * (demandCfg?.intensityMultiplier ?? 1);
-    return Math.max(0.5, withIntensity);
+  if (source === 'custom') {
+    const schedule = isWeekend && demandCfg?.hasWeekendProfile && demandCfg.weekendSchedule
+      ? demandCfg.weekendSchedule
+      : demandCfg?.customSchedule;
+    if (schedule && schedule.length === 24) {
+      // Interpolate between hourly points for sub-hourly timesteps
+      const h0 = Math.floor(hour) % 24;
+      const h1 = (h0 + 1) % 24;
+      const frac = hour - Math.floor(hour);
+      const base = schedule[h0] * (1 - frac) + schedule[h1] * frac;
+      const noise = Math.sin(seed * 11.3 + hour * 2.1) * variability;
+      const withNoise = base * (1 + noise);
+      const withIntensity = withNoise * (demandCfg?.intensityMultiplier ?? 1);
+      return Math.max(0.5, withIntensity);
+    }
   }
 
-  // Default: real UCI profile for this building type, scaled to the type's
-  // configured demand scale. The raw client curve kW values are normalized to
-  // the synthetic type peak so capacities stay comparable across sources.
-  if (!demandCfg?.customSchedule) {
+  if (source === 'real') {
     const real = realDemandCurve(config.type, isWeekend ? 'weekend' : 'weekday');
     if (real) {
       const syntheticPeak = typePeak(config.type);
@@ -366,7 +369,7 @@ export function buildingDemand(
     }
   }
 
-  // Fallback to type-based demand
+  // Built-in model (explicit selection or fallback)
   const typeDemand = demandProfile(config.type, hour, variability, seed);
   const withIntensity = typeDemand * (demandCfg?.intensityMultiplier ?? 1);
   return Math.max(0.5, withIntensity);
