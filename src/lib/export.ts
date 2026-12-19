@@ -1,5 +1,6 @@
 import type { SimulationEngine } from '@/simulation/engine';
 import type { SimulationConfig } from '@/types';
+import { buildDataSources } from './persistence';
 
 /** CSV of the per-building, per-step history. Empty string when there is no data. */
 export function buildHistoryCSV(engine: SimulationEngine): string {
@@ -51,6 +52,7 @@ export function buildRunJSON(engine: SimulationEngine, config: SimulationConfig)
       dayCount: engine.dayCount,
       steps: engine.history.length,
       config,
+      dataSources: buildDataSources(config, engine.solarLocation),
       metrics: engine.computeMetrics(),
       history: engine.history,
     },

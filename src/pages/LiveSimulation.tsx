@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 
 import { MPCPlanPanel } from '@/components/MPCPlanPanel';
 import { ModeIndicator } from '@/components/ModeIndicator';
+import { DataSourceBadge } from '@/components/DataSourceBadge';
 import type { MPCPlan } from '@/agents/mpc';
 import type { LoadedMarlModel } from '@/agents/marlModel';
 
@@ -34,7 +35,10 @@ export function LiveSimulation({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <ModeIndicator mode={mode} marlModel={marlModel} />
+      <div className="flex items-center justify-between gap-3">
+        <ModeIndicator mode={mode} marlModel={marlModel} />
+        <DataSourceBadge variant="full" />
+      </div>
       <EnergyFlowDiagram step={currentStep} />
       <BuildingDetailGrid step={currentStep} />
       <TransferLog history={history} />

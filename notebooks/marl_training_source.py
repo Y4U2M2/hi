@@ -69,37 +69,101 @@ def price_tier(hour):
     return 'normal'
 
 def demand_profile(btype, hour, variability, seed):
-    if btype == 'Commercial Office':
-        if hour < 6 or hour > 20: base = 3
-        elif 8 <= hour <= 18: base = 12 + math.sin((hour - 8) * 0.5) * 3
-        else: base = 5
-    elif btype == 'Academic Building':
-        if hour < 7 or hour > 21: base = 2
-        elif 8 <= hour <= 17: base = 10 + math.sin((hour - 8) * 0.6) * 4
-        else: base = 4
-    elif btype == 'Library':
-        if hour < 7: base = 2
-        elif 8 <= hour <= 22:
-            base = 6 + math.sin((hour - 8) * 0.4) * 2
-            if hour >= 18: base += 2
-        else: base = 3
-    elif btype == 'Residential/Hostel':
-        if 6 <= hour <= 9: base = 11 + math.sin((hour - 6) * 1.0) * 2
-        elif 10 <= hour <= 16: base = 5
-        elif 18 <= hour <= 23: base = 13 + math.sin((hour - 18) * 0.7) * 3
-        else: base = 4
-    elif btype == 'Research Laboratory':
-        if hour < 7 or hour > 20: base = 4
-        else: base = 9 + math.sin((hour - 7) * 0.5) * 3 + math.cos(hour * 1.7) * 1.5
-    elif btype == 'Data Center': base = 22 + math.sin(hour * 0.4) * 2
-    elif btype == 'Gymnasium': base = 14 + math.sin(hour * 0.6) * 4 if 6 <= hour <= 22 else 3
-    elif btype == 'Cafeteria': base = 11 + math.sin(hour * 0.8) * 3 if 7 <= hour <= 20 else 2
-    elif btype == 'Workshop': base = 15 + math.sin(hour * 0.5) * 3 if 8 <= hour <= 18 else 3
-    elif btype == 'Parking Garage': base = 8 + math.sin(hour * 0.4) * 2 if 7 <= hour <= 21 else 2
-    elif btype == 'Mixed Use': base = 13 + math.sin(hour * 0.35) * 3 if 7 <= hour <= 22 else 5
-    else: base = 6
+    # Real UCI-derived curves first (loaded from the app's data folder);
+    # fall back to the synthetic shapes when a type has no real profile.
+    real = REAL_DEMAND.get(btype)
+    if real is not None:
+        curve = real['weekday']
+        peak = max(curve)
+        synth_peak = SYNTH_PEAK.get(btype, peak)
+        base = interp_hour(curve, hour) * (synth_peak / peak)
+    else:
+        base = synthetic_demand(btype, hour)
     noise = math.sin(seed * 11.3 + hour * 2.1) * variability
     return max(1.0, base * (1 + noise))
+
+def interp_hour(curve, hour):
+    h0 = int(math.floor(hour)) % 24
+    h1 = (h0 + 1) % 24
+    frac = hour - math.floor(hour)
+    return curve[h0] * (1 - frac) + curve[h1] * frac
+
+def synthetic_demand(btype, hour):
+    if btype == 'Commercial Office':
+        if hour < 6 or hour > 20: return 3
+        if 8 <= hour <= 18: return 12 + math.sin((hour - 8) * 0.5) * 3
+        return 5
+    if btype == 'Academic Building':
+        if hour < 7 or hour > 21: return 2
+        if 8 <= hour <= 17: return 10 + math.sin((hour - 8) * 0.6) * 4
+        return 4
+    if btype == 'Library':
+        if hour < 7: return 2
+        if 8 <= hour <= 22:
+            b = 6 + math.sin((hour - 8) * 0.4) * 2
+            return b + 2 if hour >= 18 else b
+        return 3
+    if btype == 'Residential/Hostel':
+        if 6 <= hour <= 9: return 11 + math.sin((hour - 6) * 1.0) * 2
+        if 10 <= hour <= 16: return 5
+        if 18 <= hour <= 23: return 13 + math.sin((hour - 18) * 0.7) * 3
+        return 4
+    if btype == 'Research Laboratory':
+        if hour < 7 or hour > 20: return 4
+        return 9 + math.sin((hour - 7) * 0.5) * 3 + math.cos(hour * 1.7) * 1.5
+    if btype == 'Data Center': return 22 + math.sin(hour * 0.4) * 2
+    if btype == 'Gymnasium': return 14 + math.sin(hour * 0.6) * 4 if 6 <= hour <= 22 else 3
+    if btype == 'Cafeteria': return 11 + math.sin(hour * 0.8) * 3 if 7 <= hour <= 20 else 2
+    if btype == 'Workshop': return 15 + math.sin(hour * 0.5) * 3 if 8 <= hour <= 18 else 3
+    if btype == 'Parking Garage': return 8 + math.sin(hour * 0.4) * 2 if 7 <= hour <= 21 else 2
+    if btype == 'Mixed Use': return 13 + math.sin(hour * 0.35) * 3 if 7 <= hour <= 22 else 5
+    return 6
+
+def _load_real_demand():
+    """Load src/simulation/data/demand-profiles.json when present (Colab: upload it
+    alongside the notebook, or fetch it from the repo). Returns {} when absent."""
+    import os, json as _json
+    for candidate in ['demand-profiles.json', '../src/simulation/data/demand-profiles.json',
+                      'src/simulation/data/demand-profiles.json']:
+        if os.path.exists(candidate):
+            with open(candidate) as f:
+                data = _json.load(f)
+            return data['profiles']
+    return {}
+
+REAL_DEMAND = _load_real_demand()
+
+SYNTH_PEAK = {t: max(synthetic_demand(t, h) for h in range(24)) for t in BUILDING_TYPES}
+
+def solar_irradiance_factor(hour):
+    # Real ERA5 typical-day curve when available (normalized 0-1); bell curve otherwise.
+    if REAL_SOLAR_TYPICAL is not None:
+        h0 = int(math.floor(hour)) % 24
+        h1 = (h0 + 1) % 24
+        frac = hour - math.floor(hour)
+        wm2 = REAL_SOLAR_TYPICAL[h0] * (1 - frac) + REAL_SOLAR_TYPICAL[h1] * frac
+        peak = max(REAL_SOLAR_TYPICAL)
+        return max(0.0, min(1.0, wm2 / peak)) if peak > 0 else 0.0
+    if hour < 6 or hour > 18.5: return 0.0
+    x = (hour - 12.5) / 6.5
+    return max(0.0, min(1.0, math.exp(-2.5 * x * x)))
+
+REAL_SOLAR_TYPICAL = None
+
+def _load_real_solar():
+    import os, json as _json
+    for candidate in ['solar-profiles.json', '../src/simulation/data/solar-profiles.json',
+                      'src/simulation/data/solar-profiles.json']:
+        if os.path.exists(candidate):
+            with open(candidate) as f:
+                data = _json.load(f)
+            locs = data.get('locations', {})
+            if locs:
+                first = next(iter(locs.values()))
+                return first['typicalDay']
+    return None
+
+REAL_SOLAR_TYPICAL = _load_real_solar()
 
 print('Simulation constants loaded — these mirror src/simulation/config.ts exactly.')
 

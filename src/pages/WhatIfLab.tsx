@@ -5,7 +5,7 @@ import type { ScenarioConfig, ScenarioResult } from '@/types';
 import { PRESET_SCENARIOS, runScenario } from '@/simulation/scenarios';
 import { showToast } from '@/components/Toast';
 import { downloadFile, buildScenarioSummary } from '@/lib/export';
-import { listRuns, saveRun, type SavedRun } from '@/lib/persistence';
+import { listRuns, saveRun, buildDataSources, type SavedRun } from '@/lib/persistence';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
@@ -31,7 +31,7 @@ export function WhatIfLab({ engine }: { engine: SimulationEngine }) {
       const r = runScenario(activeScenario, engine.config, engine.mpcSolver);
       setResult(r);
       setRunning(false);
-      saveRun(activeScenario.name, 'mpc', 'scenario', engine.config, r.mpc ?? r.marl, []).then((saved) => {
+      saveRun(activeScenario.name, 'mpc', 'scenario', engine.config, r.mpc ?? r.marl, [], buildDataSources(engine.config, engine.solarLocation)).then((saved) => {
         if (saved) setSavedScenarios((current) => [saved, ...current].slice(0, 50));
       });
       showToast(`Scenario "${activeScenario.name}" complete`, 'success');
@@ -44,7 +44,7 @@ export function WhatIfLab({ engine }: { engine: SimulationEngine }) {
       const results = PRESET_SCENARIOS.map((s) => runScenario(s, engine.config, engine.mpcSolver));
       setAllResults(results);
       setResult(results[0]);
-      Promise.all(results.map((scenarioResult) => saveRun(scenarioResult.config.name, 'mpc', 'scenario', engine.config, scenarioResult.mpc ?? scenarioResult.marl, []))).then((saved) => {
+      Promise.all(results.map((scenarioResult) => saveRun(scenarioResult.config.name, 'mpc', 'scenario', engine.config, scenarioResult.mpc ?? scenarioResult.marl, [], buildDataSources(engine.config, engine.solarLocation)))).then((saved) => {
         setSavedScenarios(saved.filter((item): item is SavedRun => Boolean(item)).slice(0, 50));
       });
       setRunning(false);

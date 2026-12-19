@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { SimulationEngine } from '@/simulation/engine';
 import { showToast } from '@/components/Toast';
 import { saveComparison, buildDataSources } from '@/lib/persistence';
+import { DataSourceBadge } from '@/components/DataSourceBadge';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   Legend,
@@ -131,6 +132,7 @@ export function BaselineVsMARL({ engine }: { engine: SimulationEngine }) {
         <div>
           <h2 className="text-lg font-semibold text-white/90">Baseline vs MARL vs MPC — 24-Hour Comparison</h2>
           <p className="text-sm text-white/45">All three policies start from the same weather and battery levels</p>
+          <div className="mt-2"><DataSourceBadge variant="full" /></div>
         </div>
         <button
           onClick={runComparison}
