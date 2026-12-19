@@ -1,4 +1,5 @@
 import type { BuildingConfig, BuildingType, SimulationConfig, DemandSchedule, DemandPresetName } from '@/types';
+import { DEMAND_DATA, SOLAR_DATA, nearestSolarLocation, typicalIrradiance } from './realData';
 
 export const BUILDING_TYPES: BuildingType[] = ['Commercial Office', 'Academic Building', 'Library', 'Residential/Hostel', 'Research Laboratory', 'Data Center', 'Gymnasium', 'Cafeteria', 'Workshop', 'Parking Garage', 'Mixed Use'];
 
@@ -64,8 +65,10 @@ export const BUILDING_ICONS: Record<string, string> = {
   'BLD-05': 'FlaskConical',
 };
 
-// Solar irradiance curve: models a bell-shaped daily solar profile
-// Returns 0-1 factor based on hour of day
+/**
+ * Solar irradiance curve: models a bell-shaped daily solar profile
+ * Returns 0-1 factor based on hour of day
+ */
 export function solarIrradianceFactor(hour: number): number {
   if (hour < 6 || hour > 18.5) return 0;
   const peakHour = 12.5;
@@ -74,6 +77,12 @@ export function solarIrradianceFactor(hour: number): number {
   // Gaussian-like curve
   const factor = Math.exp(-2.5 * x * x);
   return Math.max(0, Math.min(1, factor));
+}
+
+/** Normalize an irradiance series to a 0-1 factor against its own daily peak. */
+export function irradianceToFactor(wm2: number, dayPeakWm2: number): number {
+  if (wm2 <= 0 || dayPeakWm2 <= 0) return 0;
+  return Math.max(0, Math.min(1, wm2 / dayPeakWm2));
 }
 
 // Cloud cover model: deterministic per day seed, smooth over the day.
@@ -247,7 +256,8 @@ export function isWeekendDay(dayCount: number): boolean {
 /**
  * Compute demand for a building at a given hour, using:
  * 1. Custom demand schedule (if set) — weekday or weekend depending on day type
- * 2. Falls back to type-based demandProfile
+ * 2. Real UCI profile for the building type (default)
+ * 3. Falls back to type-based demandProfile when no real profile exists
  * Applies intensity multiplier and variability noise on top.
  */
 export function buildingDemand(
@@ -272,6 +282,21 @@ export function buildingDemand(
     const withNoise = base * (1 + noise);
     const withIntensity = withNoise * (demandCfg?.intensityMultiplier ?? 1);
     return Math.max(0.5, withIntensity);
+  }
+
+  // Default: real UCI profile for this building type, scaled to the type's
+  // configured demand scale. The raw client curve kW values are normalized to
+  // the synthetic type peak so capacities stay comparable across sources.
+  if (!demandCfg?.customSchedule) {
+    const real = realDemandCurve(config.type, isWeekend ? 'weekend' : 'weekday');
+    if (real) {
+      const syntheticPeak = typePeak(config.type);
+      const scale = syntheticPeak > 0 ? syntheticPeak / real.peakKw : 1;
+      const base = interp24(real.curve, hour) * scale;
+      const noise = Math.sin(seed * 11.3 + hour * 2.1) * variability;
+      const withIntensity = base * (1 + noise) * (demandCfg?.intensityMultiplier ?? 1);
+      return Math.max(0.5, withIntensity);
+    }
   }
 
   // Fallback to type-based demand
