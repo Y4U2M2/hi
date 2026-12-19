@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { SimulationConfig, SimulationMetrics } from '@/types';
+import { DATA_PROVENANCE } from '@/simulation/realData';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -7,6 +8,32 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export type RunType = 'live' | 'demo' | 'comparison' | 'scenario';
+
+/** Describes which data sources produced a run (real datasets vs built-in models). */
+export interface DataSourcesInfo {
+  demand: Record<string, string>; // buildingId -> provenance key
+  solar: string; // provenance key
+  solarLocation?: string;
+}
+
+/** Build provenance from the simulation config: per-building demand source + solar source. */
+export function buildDataSources(
+  config: SimulationConfig,
+  solarLocation?: { latitude: number; longitude: number } | null
+): DataSourcesInfo {
+  const demand: Record<string, string> = {};
+  for (const b of config.buildings) {
+    const hasCustom = !!b.demand?.customSchedule;
+    demand[b.id] = hasCustom ? 'custom-schedule' : DATA_PROVENANCE.demand.key;
+  }
+  return {
+    demand,
+    solar: DATA_PROVENANCE.solar.key,
+    ...(solarLocation
+      ? { solarLocation: `${solarLocation.latitude.toFixed(3)}, ${solarLocation.longitude.toFixed(3)}` }
+      : {}),
+  };
+}
 
 export interface HourlySummaryPoint {
   hour: number;
@@ -101,13 +128,14 @@ export async function saveRun(
   runType: RunType,
   config: SimulationConfig,
   metrics: RunMetricsPayload & { savingsPct?: number },
-  hourlySummary: HourlySummaryPoint[]
+  hourlySummary: HourlySummaryPoint[],
+  dataSources?: DataSourcesInfo
 ): Promise<SavedRun | null> {
   if (!isBrowser()) return null;
   try {
     const { data, error } = await supabase
       .from('simulation_runs')
-      .insert({ label, mode, run_type: runType, config, metrics, hourly_summary: hourlySummary })
+      .insert({ label, mode, run_type: runType, config, metrics, hourly_summary: hourlySummary, data_sources: dataSources ?? null })
       .select()
       .maybeSingle();
     if (error) {
@@ -127,7 +155,8 @@ export async function saveComparison(
   config: SimulationConfig,
   baseline: RunMetricsPayload,
   marl: RunMetricsPayload,
-  mpc: RunMetricsPayload
+  mpc: RunMetricsPayload,
+  dataSources?: DataSourcesInfo
 ): Promise<boolean> {
   if (!isBrowser()) return false;
   try {
@@ -137,6 +166,7 @@ export async function saveComparison(
       baseline,
       marl,
       mpc,
+      data_sources: dataSources ?? null,
     });
     if (error) {
       console.error('saveComparison failed:', error.message);

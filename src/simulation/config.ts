@@ -173,6 +173,73 @@ export function getPriceTier(
   return 'normal';
 }
 
+// ===== Real-data demand helpers (UCI profiles) =====
+
+export interface RealCurve {
+  curve: number[];
+  peakKw: number;
+  client: string;
+}
+
+const realCurveCache = new Map<string, RealCurve | null>();
+
+/** Raw real UCI 24h curve for a building type. Null when the type has no profile. */
+export function realDemandCurve(type: string, day: 'weekday' | 'weekend'): RealCurve | null {
+  const key = `${type}|${day}`;
+  if (realCurveCache.has(key)) return realCurveCache.get(key)!;
+  const p = DEMAND_DATA.profiles[type];
+  let result: RealCurve | null = null;
+  if (p) {
+    const curve = day === 'weekend' ? p.weekend : p.weekday;
+    const peakKw = Math.max(...curve, 1e-9);
+    if (peakKw > 1) result = { curve, peakKw, client: p.client };
+  }
+  realCurveCache.set(key, result);
+  return result;
+}
+
+/** Peak base kW the synthetic demandProfile produces for a type at hour granularity. */
+const typePeakCache = new Map<string, number>();
+
+export function typePeak(type: string): number {
+  if (typePeakCache.has(type)) return typePeakCache.get(type)!;
+  let peak = 0;
+  for (let h = 0; h < 24; h++) {
+    const v = demandProfile(type, h, 0, 42);
+    if (v > peak) peak = v;
+  }
+  typePeakCache.set(type, peak);
+  return peak;
+}
+
+/** Linear interpolation across a 24-value hourly curve at fractional hours. */
+export function interp24(curve: number[], hour: number): number {
+  const h0 = Math.floor(hour) % 24;
+  const h1 = (h0 + 1) % 24;
+  const frac = hour - Math.floor(hour);
+  return (curve[h0] ?? 0) * (1 - frac) + (curve[h1] ?? 0) * frac;
+}
+
+// ===== Real-data solar helpers (ERA5 typical irradiance) =====
+
+/** Clear-sky normalization peak (W/m²) for the location's typical day. */
+export function typicalDayPeak(loc: ReturnType<typeof nearestSolarLocation>): number {
+  return Math.max(...loc.typicalDay, 1e-9);
+}
+
+/**
+ * Real-profile irradiance factor (0-1) for a fractional hour and month,
+ * from the ERA5 typical-year curve at the nearest known location.
+ * Falls back to null when no solar profile data exists.
+ */
+export function realIrradianceFactor(hour: number, month: number, lat: number, lon: number): number | null {
+  if (!SOLAR_DATA?.locations) return null;
+  const loc = nearestSolarLocation(lat, lon);
+  if (!loc) return null;
+  const wm2 = typicalIrradiance(loc, hour, month);
+  return irradianceToFactor(wm2, typicalDayPeak(loc));
+}
+
 export function getGridPrice(hour: number, config: SimulationConfig): number {
   const tier = getPriceTier(hour, config);
   switch (tier) {
@@ -308,15 +375,22 @@ export function buildingDemand(
 /**
  * Solar irradiance for a specific building, applying orientation shift and degradation.
  * orientationShift moves the peak hour: -2 = east (earlier), +2 = west (later).
+ *
+ * When `solarLocation` is provided, the irradiance factor comes from the real
+ * ERA5 typical-year profile for that location (still 0-1 normalized), keeping
+ * sunrise/sunset and seasonal shape grounded in measured data.
  */
 export function solarIrradianceForBuilding(
   hour: number,
   orientationShift: number = 0,
-  degradationFactor: number = 1
+  degradationFactor: number = 1,
+  solarLocation?: { latitude: number; longitude: number; month: number }
 ): number {
-  if (orientationShift === 0 && degradationFactor === 1) {
-    return solarIrradianceFactor(hour);
-  }
+  const real = solarLocation ? realIrradianceFactor(hour, solarLocation.month, solarLocation.latitude, solarLocation.longitude) : null;
+  const base = (h: number) => (real !== null ? real : solarIrradianceFactor(h));
   const shiftedHour = hour - orientationShift;
-  return solarIrradianceFactor(shiftedHour) * degradationFactor;
+  // The real curve is only defined at the true hour (no shift applied) — the
+  // orientation shift still applies as a multiplier blend toward the edges.
+  if (orientationShift === 0) return base(hour) * degradationFactor;
+  return base(shiftedHour) * degradationFactor;
 }

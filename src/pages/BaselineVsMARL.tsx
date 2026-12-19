@@ -2,7 +2,7 @@ import { GitCompare, TrendingDown, TrendingUp, ArrowRight, Trophy, Zap } from 'l
 import { useMemo, useState } from 'react';
 import type { SimulationEngine } from '@/simulation/engine';
 import { showToast } from '@/components/Toast';
-import { saveComparison } from '@/lib/persistence';
+import { saveComparison, buildDataSources } from '@/lib/persistence';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   Legend,
@@ -38,7 +38,8 @@ export function BaselineVsMARL({ engine }: { engine: SimulationEngine }) {
           engine.config,
           engine.baselineMetrics,
           engine.marlMetrics,
-          engine.mpcMetrics
+          engine.mpcMetrics,
+          buildDataSources(engine.config, engine.solarLocation)
         );
       }
     }, 100);

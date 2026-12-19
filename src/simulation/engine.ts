@@ -43,6 +43,9 @@ export class SimulationEngine {
   // the engine samples the fetched Open-Meteo series. Null = simulated weather.
   realAnchorAbsHour: number | null = null;
   private realWeatherProvider: ((absHour: number) => { cloud: number; radiation: number } | null) | null = null;
+  // Location used for the real ERA5 typical-irradiance solar curve. Null =
+  // built-in bell-curve irradiance. Set by useSimulation when a location is known.
+  solarLocation: { latitude: number; longitude: number; month: number } | null = null;
 
   // Stable per-engine day seed so weather stays coherent across resets
   private dayCountSeed(): number {
@@ -230,7 +233,7 @@ export class SimulationEngine {
       const bConfig = this.config.buildings.find((c) => c.id === b.id)!;
       const orientationShift = bConfig.solar?.orientationShift ?? 0;
       const degradation = bConfig.solar?.degradationFactor ?? 1;
-      const irradiance = solarIrradianceForBuilding(hour, orientationShift, degradation);
+      const irradiance = solarIrradianceForBuilding(hour, orientationShift, degradation, this.solarLocation ?? undefined);
       const solarMult = solarMultiplierFromCloud(cloudCover) * radiationFactor;
       b.solarOutput = Math.max(0,
         Math.min(

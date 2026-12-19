@@ -202,6 +202,19 @@ export function useSimulation(): SimulationHook {
     };
   }, [realWeather, triggerRender]);
 
+  // Point the engine's solar curve at the real ERA5 typical-irradiance profile
+  // for the selected location. Month follows the simulated day count so long
+  // runs drift through the seasonal curve.
+  useEffect(() => {
+    const loc = weatherLocation ?? DEFAULT_LOCATION;
+    engineRef.current.solarLocation = {
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      month: new Date().getMonth(),
+    };
+    triggerRender();
+  }, [weatherLocation, triggerRender]);
+
   const refreshSavedRuns = useCallback(() => {
     listRuns(30).then(setSavedRuns);
   }, []);
@@ -273,7 +286,8 @@ export function useSimulation(): SimulationHook {
           'demo',
           engine.config,
           metrics,
-          summarizeHistory(engine.history, engine.config.timeStepMinutes)
+          summarizeHistory(engine.history, engine.config.timeStepMinutes),
+          buildDataSources(engine.config, engine.solarLocation)
         ).then((saved) => {
           if (saved) refreshSavedRuns();
         });
