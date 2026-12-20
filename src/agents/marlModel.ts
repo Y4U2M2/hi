@@ -65,6 +65,9 @@ export interface MarlModelFile {
   residualBatt?: number;
   residualPref?: number;
   baseRules?: BaseRulesBlock;
+  /** Fraction of the day's solar still to come, per quarter-hour (v3 models).
+   *  Baked in from the training notebook's irradiance curve. */
+  remainingSolar?: number[];
   policies: Record<string, MarlPolicyWeights>;
   eval?: Record<string, MarlEvalMetrics>;
   trainedSteps?: number;
@@ -79,6 +82,8 @@ export interface LoadedMarlModel {
   residualBatt: number;
   residualPref: number;
   baseRules: BaseRulesBlock;
+  /** v3 models carry the training irradiance curve (obs 14); undefined for v2. */
+  remainingSolar?: number[];
 }
 
 export function parseMarlModel(json: unknown): LoadedMarlModel {
@@ -105,6 +110,9 @@ export function parseMarlModel(json: unknown): LoadedMarlModel {
     residualBatt: isV3 ? (v5.residualBatt ?? 1.0) : RESIDUAL_BATT,
     residualPref: isV3 ? (v5.residualPref ?? 3.0) : RESIDUAL_PREF,
     baseRules: v5.baseRules ?? { type: 'legacy' },
+    remainingSolar: isV3 && Array.isArray(v5.remainingSolar) && v5.remainingSolar.length === 96
+      ? v5.remainingSolar
+      : undefined,
   };
 }
 

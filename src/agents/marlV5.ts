@@ -52,6 +52,10 @@ export interface V5PolicyInput {
   residualPref: number;
   baseRules: BaseRulesBlock;
   policies: Record<string, MarlPolicyWeights>;
+  /** Fraction of the day's solar still to come, per quarter-hour (96 values).
+   *  From the training notebook's irradiance curve — pass the model's own table
+   *  so runtime sees exactly what training saw. */
+  remainingSolar?: number[];
 }
 
 export type Tier = 'off-peak' | 'normal' | 'peak';
@@ -97,7 +101,8 @@ export interface ClusterState {
 }
 
 /** 15 observations per building. Indices 0-11 are the original ones, 12-14 are new. */
-export function buildObs(cs: ClusterState): number[][] {
+export function buildObs(cs: ClusterState, remainingSolar?: number[]): number[][] {
+  const rem = remainingSolar ?? REM_IRR;
   const n = cs.buildings.length;
   const surplus = cs.buildings.map((b) => b.solar - b.demand);
   const sumSurplus = surplus.reduce((a, b) => a + b, 0);
@@ -189,7 +194,7 @@ export function selectActions(
   cs: ClusterState,
   buildingTypes: string[]
 ): number[][] {
-  const obs = buildObs(cs);
+  const obs = buildObs(cs, model.remainingSolar);
   const base = baseActions(model, cs);
   return obs.map((o, i) => {
     const pol = model.policies[buildingTypes[i]];

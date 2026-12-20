@@ -447,7 +447,13 @@ export class SimulationEngine {
       this.v3Cache = {
         step: this.currentStep,
         raw: selectActions(
-          { residualBatt: m.residualBatt, residualPref: m.residualPref, baseRules: m.baseRules, policies: m.file.policies },
+          {
+            residualBatt: m.residualBatt,
+            residualPref: m.residualPref,
+            baseRules: m.baseRules,
+            policies: m.file.policies,
+            remainingSolar: m.remainingSolar,
+          },
           cs,
           types
         ),
