@@ -111,6 +111,16 @@ The simulation runs on **real-world data by default**, and every saved run recor
 
 **Regenerating profiles.** The pipeline lives in [`scripts/data-pipeline/generate-profiles.ts`](scripts/data-pipeline/generate-profiles.ts) and writes the JSON files in [`src/simulation/data/`](src/simulation/data). Run it to refresh data or add locations.
 
+### Training data scope
+
+The [Colab training notebook](notebooks/marl_training_colab.ipynb) uses the **same real profiles the app runs on**, with a defined scope that should be kept in mind when comparing results:
+
+- **Solar:** the notebook reads the **first location in `solar-profiles.json` (Chennai)** and its `typicalDay` curve — the year-average irradiance shape. The app's live simulation uses the same ERA5 location data but selects the **month-by-month** seasonal curve for the current month, so trained-policy and champion numbers are directly comparable through the acceptance harness (which pins the engine to the typical-day curve), while a live run in a different month or city will drift by design.
+- **Demand:** the notebook trains on the **weekday curves only** — matching the app's default, where weekend simulation is off.
+- **Upload requirement:** before running the notebook in Colab, upload **both `demand-profiles.json` and `solar-profiles.json`** (from `src/simulation/data/`) next to the notebook — the training environment loads them and stops with an error if they are missing.
+
+The optional final notebook cell exports the **"rules + net, λ=1.0"** candidate by default (`PICK_LAM = 1.0`, `PICK_KIND = 'net'`); the automatic safe pick (best reward at no extra grid cost) remains the default export in the main export cell. Performance numbers are always read from the exported model file's own `eval` block — nothing is hardcoded in the app.
+
 ---
 
 ## Getting Started

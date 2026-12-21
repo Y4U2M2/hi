@@ -232,11 +232,19 @@ export function typicalDayPeak(loc: ReturnType<typeof nearestSolarLocation>): nu
  * from the ERA5 typical-year curve at the nearest known location.
  * Falls back to null when no solar profile data exists.
  */
-export function realIrradianceFactor(hour: number, month: number, lat: number, lon: number): number | null {
+export function realIrradianceFactor(
+  hour: number,
+  month: number,
+  lat: number,
+  lon: number,
+  useTypicalDay = false
+): number | null {
   if (!SOLAR_DATA?.locations) return null;
   const loc = nearestSolarLocation(lat, lon);
   if (!loc) return null;
-  const wm2 = typicalIrradiance(loc, hour, month);
+  const wm2 = useTypicalDay
+    ? interp24(loc.typicalDay, hour)
+    : typicalIrradiance(loc, hour, month);
   return irradianceToFactor(wm2, typicalDayPeak(loc));
 }
 
@@ -387,9 +395,11 @@ export function solarIrradianceForBuilding(
   hour: number,
   orientationShift: number = 0,
   degradationFactor: number = 1,
-  solarLocation?: { latitude: number; longitude: number; month: number }
+  solarLocation?: { latitude: number; longitude: number; month: number; typicalDay?: boolean }
 ): number {
-  const real = solarLocation ? realIrradianceFactor(hour, solarLocation.month, solarLocation.latitude, solarLocation.longitude) : null;
+  const real = solarLocation
+    ? realIrradianceFactor(hour, solarLocation.month, solarLocation.latitude, solarLocation.longitude, solarLocation.typicalDay)
+    : null;
   const base = (h: number) => (real !== null ? real : solarIrradianceFactor(h));
   const shiftedHour = hour - orientationShift;
   // The real curve is only defined at the true hour (no shift applied) — the

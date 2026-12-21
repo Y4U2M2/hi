@@ -42,6 +42,9 @@ export interface MarlV5ModelFile {
   residualPref: number;
   baseRules: BaseRulesBlock;
   policies: Record<string, MarlPolicyWeights>;
+  /** Training irradiance curve (obs 14): fraction of the day's solar still to
+   *  come, per quarter-hour — 96 values. */
+  remainingSolar?: number[];
   eval?: Record<string, unknown>;
   trainedSteps?: number;
 }
@@ -131,7 +134,7 @@ export function buildObs(cs: ClusterState, remainingSolar?: number[]): number[][
       Math.min(1, Math.max(0, surplus[i]) / SHARE_LIMIT),
       hoursToPeak / 24,
       cs.cloud,
-      REM_IRR[sod],
+      rem[sod],
     ];
   });
 }
