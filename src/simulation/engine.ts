@@ -34,6 +34,11 @@ export class SimulationEngine {
   history: SimulationStep[] = [];
   transfers: EnergyTransfer[] = [];
   seed: number = 42;
+  // Demand-noise seed base override (training parity): null = use `seed`.
+  // The Colab environment draws demand noise from a fixed base (42) plus the
+  // building index, independent of the day/weather seed; the acceptance harness
+  // pins this to reproduce the notebook's episodes exactly.
+  demandSeedBase: number | null = null;
   dayCount: number = 1;
   // Cloud cover for the current day, sampled once per day so solar,
   // MPC forecasts and the weather page all see the same weather.
@@ -245,9 +250,15 @@ export class SimulationEngine {
 
     // 2. Generate demand — uses custom demand schedule when set, falls back to type-based
     const weekend = this.config.enableWeekendSimulation && isWeekendDay(this.dayCount);
-    for (const b of this.buildings) {
+    const demandSeedBase = this.demandSeedBase ?? this.seed;
+    for (const [i, b] of this.buildings.entries()) {
       const bConfig = this.config.buildings.find((c) => c.id === b.id)!;
-      const demand = buildingDemand(bConfig, hour, this.config.demandVariability, this.seed + this.dayCount + b.id.charCodeAt(4), weekend);
+      // Notebook parity: the training env draws demand noise from 42 + day + the
+      // building index. The app's own convention (seed + day + id.charCodeAt(4))
+      // is kept for normal runs via demandSeedBase ?? this.seed minus the
+      // char-code offset ('1'.charCodeAt(0) = 49 vs the notebook's index 0).
+      const noiseSeed = Math.max(0, demandSeedBase + this.dayCount - 49 + i);
+      const demand = buildingDemand(bConfig, hour, this.config.demandVariability, noiseSeed, weekend);
       b.demand = Math.max(0.5, demand);
     }
 

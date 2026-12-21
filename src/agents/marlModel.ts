@@ -253,7 +253,9 @@ export function finalActionFromRaw(
 
   const charging = batteryRate > 0.05 && canCharge;
   const discharging = batteryRate < -0.05 && canDischarge;
-  const exportRate = surplus > 0.1 && exportPref > 0.3 && !charging ? surplus * exportPref : 0;
+  // Export may run alongside charging — the training environment exports the
+  // post-charge surplus in the same step (grid_export caps at surplus_after).
+  const exportRate = surplus > 0.1 && exportPref > 0.3 ? surplus * exportPref : 0;
 
   let type: AgentAction['type'] = 'use_solar';
   if (shareAmount > 0.1) type = 'share_energy';
