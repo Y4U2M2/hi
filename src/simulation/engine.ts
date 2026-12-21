@@ -250,16 +250,17 @@ export class SimulationEngine {
 
     // 2. Generate demand — uses custom demand schedule when set, falls back to type-based
     const weekend = this.config.enableWeekendSimulation && isWeekendDay(this.dayCount);
-    const demandSeedBase = this.demandSeedBase ?? this.seed;
     for (const [i, b] of this.buildings.entries()) {
       const bConfig = this.config.buildings.find((c) => c.id === b.id)!;
-      // Notebook parity: the training env draws demand noise from 42 + day + the
-      // building index. The app's own convention (seed + day + id.charCodeAt(4))
-      // is kept for normal runs via demandSeedBase ?? this.seed minus the
-      // char-code offset ('1'.charCodeAt(0) = 49 vs the notebook's index 0).
-      const noiseSeed = Math.max(0, demandSeedBase + this.dayCount - 49 + i);
+      // Notebook parity mode (demandSeedBase set) draws demand noise from
+      // base + day + building index with a 1.0 kW floor, exactly like the
+      // training env. Normal runs keep the app's own seed convention.
+      const parity = this.demandSeedBase !== null;
+      const noiseSeed = parity
+        ? (this.demandSeedBase as number) + this.dayCount + i
+        : this.seed + this.dayCount + b.id.charCodeAt(4);
       const demand = buildingDemand(bConfig, hour, this.config.demandVariability, noiseSeed, weekend);
-      b.demand = Math.max(0.5, demand);
+      b.demand = Math.max(parity ? 1.0 : 0.5, demand);
     }
 
     // 3. Calculate local surplus/deficit

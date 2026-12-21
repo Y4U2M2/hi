@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { SimulationEngine } from '@/simulation/engine';
-import { DEFAULT_CONFIG } from '@/simulation/config';
+import { DEFAULT_CONFIG, cloudCoverAt } from '@/simulation/config';
 import { DEFAULT_LOCATION } from '@/simulation/realWeather';
 import { parseMarlModel, type MarlModelFile } from '@/agents/marlModel';
 
@@ -23,6 +23,8 @@ interface Row {
   batteryWear: number;
   unmet: number;
 }
+
+const REWARD_W = DEFAULT_CONFIG.rewardWeights;
 
 function runEpisode(mode: 'baseline' | 'marl', daySeed: number, modelJson: unknown): Row {
   const engine = new SimulationEngine({ ...DEFAULT_CONFIG, mode });
@@ -45,22 +47,47 @@ function runEpisode(mode: 'baseline' | 'marl', daySeed: number, modelJson: unkno
   engine.reset(daySeed);
   for (let i = 0; i < STEPS; i++) engine.step();
   const m = engine.computeMetricsFromHistory(engine.history);
-  // Peak-hour import: total grid import (kW) summed over steps inside the
-  // 17-21h peak tier, times dt — matches the notebook's "Peak-hour import".
-  let peakImport = 0;
+  // Notebook accounting: grid cost = imports at price (no export credit),
+  // reward = the notebook's exact ingredient sum, peak = import summed over
+  // 17-21h steps. The app's own totals are reported alongside.
+  let costNoCredit = 0, rewardNb = 0, peakImport = 0;
+  let solarUsedNb = 0, solarWastedNb = 0, sharedNb = 0, wearNb = 0;
   for (const s of engine.history) {
+    const price = s.gridPrice;
+    costNoCredit += s.totalGridImport * price * 0.25;
     if (s.simTime >= 17 && s.simTime < 21) peakImport += s.totalGridImport * 0.25;
+    let stepReward = 0;
+    for (const b of s.buildings) {
+      const demandServed = Math.max(0, b.demand - b.energySharedIn - b.gridImport - b.unmetDemand);
+      const used = demandServed + b.battery.chargePower + b.energySharedOut + b.gridExport;
+      const solarUtil = Math.max(0, Math.min(b.solarOutput, used));
+      const curtailed = Math.max(0, b.solarOutput - solarUtil);
+      const cyc = Math.abs(b.battery.chargePower) + Math.abs(b.battery.dischargePower);
+      solarUsedNb += solarUtil * 0.25;
+      solarWastedNb += curtailed * 0.25;
+      wearNb += cyc * 0.25;
+      const w = REWARD_W;
+      stepReward += solarUtil * w.solarUtilization * 0.25
+        + b.energySharedOut * w.energySharing * 0.25
+        - b.gridImport * price * w.gridImportCost * 0.25
+        - curtailed * w.solarCurtailment * 0.25
+        - cyc * w.batteryDegradation * 0.25 * 0.01
+        - (s.priceTier === 'peak' ? b.gridImport * w.peakDemand * 0.25 : 0)
+        - b.unmetDemand * w.unmetDemand * 0.25;
+    }
+    rewardNb += stepReward;
+    sharedNb += s.transfers.reduce((a, t) => a + t.amount, 0) * 0.25;
   }
   return {
-    cloud: engine.dayCloudCover,
-    reward: m.totalReward,
-    gridCost: m.totalCost,
+    cloud: cloudCoverAt(0, daySeed, 0.15),
+    reward: rewardNb,
+    gridCost: costNoCredit,
     peakImport,
-    solarUsed: m.totalSolarUtilized,
-    solarWasted: m.totalSolarCurtailed,
-    shared: m.totalEnergyShared,
+    solarUsed: solarUsedNb,
+    solarWasted: solarWastedNb,
+    shared: sharedNb,
     gridImport: m.totalGridImport,
-    batteryWear: 0,
+    batteryWear: wearNb,
     unmet: m.unmetDemand,
   };
 }
